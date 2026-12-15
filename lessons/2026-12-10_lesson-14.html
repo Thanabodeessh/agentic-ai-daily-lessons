@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>บทที่ 14/30 – CrewAI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE: a friendly coach on a morning train, playful but clear
+   IDEA: a BTS line map, each station is one activity of the lesson
+   PICTURE: the route strip on top, large answer tiles like a game show
+   COLOUR and TYPE: white or night ground, line green, four game tile colours; IBM Plex Sans Thai
+   LAYOUT: one thumb column, one station on screen at a time */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c1311);--card:light-dark(#f2f6f3,#16201c);--ink:light-dark(#10201a,#e8f1ec);--mute:light-dark(#4d6359,#9db3a8);--line:#2f9e44;--line2:light-dark(#d5e6da,#24352d);--ok:#1f9d55;--bad:#d6334a;--r:#e21b3c;--b:#1368ce;--y:#c98f00;--g:#26890c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "IBM Plex Sans Thai",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible,.chip:focus-visible{outline:3px solid var(--b);outline-offset:2px}
+.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line2);padding:10px 16px 8px}
+.top h1{font-size:15px;margin:0 0 6px;font-weight:600;color:var(--mute)}
+.route{position:relative;display:flex;justify-content:space-between;align-items:center;height:34px}
+.route::before{content:"";position:absolute;left:10px;right:10px;top:50%;height:6px;margin-top:-3px;border-radius:3px;background:var(--line2)}
+.route .fill{position:absolute;left:10px;top:50%;height:6px;margin-top:-3px;border-radius:3px;background:var(--line);transition:width .4s}
+.st{position:relative;width:22px;height:22px;border-radius:50%;background:var(--bg);border:4px solid var(--line2);padding:0}
+.st.on{border-color:var(--line)}.st.cur{background:var(--line);box-shadow:0 0 0 5px color-mix(in srgb,var(--line) 25%,transparent)}
+.stname{font-size:13px;color:var(--mute);margin-top:4px;display:flex;justify-content:space-between}
+.stname b{color:var(--ink);font-weight:600}
+main{max-width:640px;margin:0 auto;padding:18px 16px 120px}
+h2{font-size:clamp(26px,7vw,34px);line-height:1.15;margin:4px 0 6px;text-wrap:balance}
+.lead{color:var(--mute);margin:0 0 16px}
+.view{display:none}.view.show{display:block;animation:in .35s ease}
+@keyframes in{from{opacity:0;transform:translateY(10px)}}
+@media(prefers-reduced-motion:reduce){.view.show{animation:none}.route .fill,.bar i{transition:none}}
+.deck{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:8px;scrollbar-width:none}
+.deck::-webkit-scrollbar{display:none}
+.cardx{flex:0 0 100%;scroll-snap-align:center;background:var(--card);border-radius:20px;padding:22px 20px;min-height:380px}
+.cardx .n{font-size:13px;color:var(--mute)}
+.cardx h3{font-size:23px;line-height:1.25;margin:6px 0 10px}
+.cardx p{margin:0 0 10px}
+.diag{font-size:15px;background:var(--bg);border-radius:12px;padding:12px;margin:10px 0;border:1px solid var(--line2)}
+.diag .row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.pill{display:inline-block;padding:3px 10px;border-radius:99px;background:var(--line);color:#fff;font-size:14px;font-weight:600}
+.pill.o{background:var(--b)}.pill.y{background:var(--y)}.pill.r{background:var(--r)}
+.nav{display:flex;gap:10px;margin-top:14px}
+.btn{min-height:50px;padding:0 20px;border-radius:14px;background:var(--line);color:#fff;font-weight:700;flex:1}
+.btn.ghost{background:var(--card);color:var(--ink);flex:0 0 auto}
+.btn:disabled{opacity:.4}
+.dots{display:flex;gap:6px;justify-content:center;margin-top:10px}.dots i{width:8px;height:8px;border-radius:50%;background:var(--line2)}.dots i.on{background:var(--line)}
+.qbox{background:var(--card);border-radius:18px;padding:16px 18px;margin-bottom:12px}
+.ctx{font-size:15px;color:var(--mute);margin:0 0 6px}
+.qtext{font-size:20px;font-weight:600;line-height:1.4;margin:0}
+.bar{height:8px;background:var(--line2);border-radius:4px;overflow:hidden;margin:10px 0 4px}.bar i{display:block;height:100%;background:var(--y);width:100%}
+.meta{display:flex;justify-content:space-between;font-size:14px;color:var(--mute)}
+.ans{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+@media(min-width:520px){.ans{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.a{display:flex;align-items:center;gap:12px;min-height:68px;padding:12px 14px;border-radius:14px;color:#fff;font-weight:600;text-align:left;line-height:1.35;box-shadow:0 4px 0 rgba(0,0,0,.22);transition:transform .1s,opacity .2s}
+.a:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.22)}
+.a svg{flex:none;width:26px;height:26px}
+.a0{background:var(--r)}.a1{background:var(--b)}.a2{background:var(--y)}.a3{background:var(--g)}
+.a.dim{opacity:.3}.a.right{outline:4px solid var(--ink);outline-offset:2px}
+.fb{border-radius:16px;padding:14px 16px;margin-top:12px;border:2px solid}
+.fb.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 10%,transparent)}
+.fb.no{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 10%,transparent)}
+.fb b{display:block;font-size:18px}
+.pts{font-size:15px;color:var(--mute)}
+.bank{display:flex;flex-wrap:wrap;gap:8px;min-height:52px;padding:10px;border:2px dashed var(--line2);border-radius:14px;margin-bottom:12px}
+.chip{padding:9px 12px;border-radius:12px;background:var(--card);border:2px solid var(--line2);font-size:15px;line-height:1.35;text-align:left;touch-action:none;user-select:none;-webkit-user-select:none}
+.chip.sel{border-color:var(--b);background:color-mix(in srgb,var(--b) 14%,var(--card))}
+.chip.good{border-color:var(--ok)}.chip.badc{border-color:var(--bad)}
+.ghostchip{position:fixed;z-index:50;pointer-events:none;opacity:.9;transform:translate(-50%,-60%) rotate(-2deg);box-shadow:0 8px 20px rgba(0,0,0,.25);max-width:80vw}
+.buckets{position:sticky;bottom:0;z-index:3;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;background:var(--bg);padding:10px 0 12px}
+.bk{border-radius:16px;padding:8px 6px;border:2px solid var(--line2);min-height:70px;text-align:center;background:var(--card)}
+.bk .cnt{display:block;font-size:13px;color:var(--mute)}
+.chip[data-lab]::after{content:"  → " attr(data-lab);font-weight:700;color:var(--b);white-space:nowrap}
+.bk.hot{border-color:var(--b);background:color-mix(in srgb,var(--b) 8%,transparent)}
+.bk h4{margin:0;font-size:16px}
+.bk small{display:block;color:var(--mute);font-size:12px}
+.seq{counter-reset:s;display:grid;gap:8px;margin-bottom:12px}
+.seq .chip{display:flex;gap:10px;align-items:center;width:100%}
+.seq .chip::before{counter-increment:s;content:counter(s);flex:none;width:28px;height:28px;border-radius:50%;background:var(--line);color:#fff;display:grid;place-items:center;font-weight:700;font-size:14px}
+.sent{background:var(--card);border-radius:14px;padding:12px 14px;margin-bottom:10px;line-height:2.1}
+.blank{display:inline-block;min-width:96px;min-height:38px;padding:0 10px;border-radius:10px;border:2px dashed var(--mute);vertical-align:middle;line-height:34px;font-weight:600;text-align:center}
+.blank.focus{border-color:var(--b);border-style:solid}
+.blank.good{border:2px solid var(--ok)}.blank.badc{border:2px solid var(--bad)}
+.opt{display:block;width:100%;text-align:left;padding:14px 16px;border-radius:14px;background:var(--card);border:2px solid var(--line2);margin-bottom:10px;line-height:1.45;min-height:56px}
+.opt.pick{border-color:var(--b)}
+.big{font-size:clamp(44px,14vw,64px);font-weight:700;line-height:1;color:var(--line)}
+.rows .r{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line2)}
+.rows .r span:last-child{white-space:nowrap;font-weight:600}
+.script{background:var(--card);border-left:5px solid var(--line);border-radius:12px;padding:14px 16px;margin:12px 0}
+.note{font-size:13px;color:var(--mute)}
+ul.wrong{padding-left:20px}ul.wrong li{margin-bottom:6px}
+</style>
+</head>
+<body>
+<a href="../" style="display:block;padding:8px 12px">← บทเรียนทั้งหมด</a>
+
+<header class="top">
+  <h1>บทที่ 14/30 · CrewAI: roles, tasks, crews, flows · ~60 นาที</h1>
+  <div class="route" id="route"><span class="fill" id="fill"></span></div>
+  <div class="stname"><span id="stLabel"></span><b id="scoreTop">0 คะแนน</b></div>
+</header>
+<main>
+
+<section class="view" id="v-cards">
+  <h2>สถานี 1: การ์ดแนวคิด</h2>
+  <p class="lead">ปัดซ้ายทีละการ์ด อ่านช้าๆ ไม่มีจับเวลา</p>
+  <div class="deck" id="deck"></div>
+  <div class="dots" id="dots"></div>
+  <div class="nav"><button class="btn ghost" id="cPrev">ก่อนหน้า</button><button class="btn" id="cNext">ถัดไป</button></div>
+</section>
+
+<section class="view" id="v-quiz">
+  <h2>สถานี 2: Quiz</h2>
+  <p class="lead">ข้อละ 20 วินาที ตอบไวได้คะแนนเยอะ</p>
+  <div class="qbox"><p class="ctx" id="qCtx"></p><p class="qtext" id="qText"></p>
+    <div class="bar"><i id="qBar"></i></div><div class="meta"><span id="qNum"></span><span id="qLeft"></span></div></div>
+  <div class="ans" id="qAns"></div>
+  <div id="qFb"></div>
+</section>
+
+<section class="view" id="v-sort">
+  <h2>สถานี 3: ลากไปใส่กล่อง</h2>
+  <p class="lead">การตั้งค่าแต่ละอันอยู่ที่ Agent, Task หรือ Flow? ลากการ์ดไปวางที่กล่องด้านล่าง หรือแตะการ์ดแล้วแตะกล่อง (แตะซ้ำเพื่อย้ายได้)</p>
+  <div class="bank" id="sBank"></div>
+  <div class="buckets" id="sBuckets"></div>
+  <div class="nav"><button class="btn ghost" id="sReset">เริ่มใหม่</button><button class="btn" id="sCheck">ตรวจคำตอบ</button></div>
+  <div id="sFb"></div>
+</section>
+
+<section class="view" id="v-order">
+  <h2>สถานี 4: เรียงลำดับ Flow + Crew</h2>
+  <p class="lead">ระบบขอใบเสนอราคา (RFQ) ทำงานอย่างไร? แตะขั้นตอนตามลำดับจริง</p>
+  <div class="seq" id="oSeq"></div>
+  <div class="bank" id="oBank"></div>
+  <div class="nav"><button class="btn ghost" id="oUndo">ย้อน 1 ขั้น</button><button class="btn" id="oCheck">ตรวจคำตอบ</button></div>
+  <div id="oFb"></div>
+</section>
+
+<section class="view" id="v-fill">
+  <h2>สถานี 5: เติมคำในช่องว่าง</h2>
+  <p class="lead">แตะช่องว่าง แล้วแตะคำด้านล่าง</p>
+  <div id="fSents"></div>
+  <div class="bank" id="fBank"></div>
+  <div class="nav"><button class="btn ghost" id="fReset">ล้าง</button><button class="btn" id="fCheck">ตรวจคำตอบ</button></div>
+  <div id="fFb"></div>
+</section>
+
+<section class="view" id="v-case">
+  <h2>สถานี 6: เคสจริง ระบบ RFQ ฝ่ายจัดซื้อ</h2>
+  <p class="lead" id="kCtx"></p>
+  <div class="qbox"><p class="ctx" id="kStep"></p><p class="qtext" id="kQ"></p></div>
+  <div id="kOpts"></div>
+  <div id="kFb"></div>
+</section>
+
+<section class="view" id="v-done">
+  <h2>ถึงปลายทางแล้ว</h2>
+  <div class="big" id="dTotal"></div>
+  <p class="lead">คะแนนรวมวันนี้</p>
+  <div class="rows" id="dRows"></div>
+  <h3>อธิบายให้หัวหน้าฟังใน 30 วินาที</h3>
+  <div class="script">“CrewAI คือ framework Python แบบ open-source ที่มองระบบ AI เหมือนองค์กร มีสองชิ้นหลัก ชิ้นแรกคือ Crew ทีม agent ที่เรากำหนดบทบาท เป้าหมาย และงานพร้อมเกณฑ์ส่งมอบ ทำงานเรียงตามลำดับหรือมี manager แจกงาน ชิ้นที่สองคือ Flow โครงงานแบบ event-driven ที่คุมลำดับ เงื่อนไข state และการรออนุมัติ แนวทางที่แนะนำคือใช้ Flow เป็นกระดูกสันหลัง แล้วเรียก Crew เฉพาะช่วงที่ต้องใช้ความคิด จุดแข็งคือเข้าใจง่ายและทำต้นแบบได้เร็ว แต่ต้องใส่ guardrail และระวังโหมด hierarchical เพราะ manager ที่เป็น LLM ทำให้ต้นทุนและผลลัพธ์คาดเดายากขึ้น”</div>
+  <div id="dWrong"></div>
+  <p><b>บทพรุ่งนี้:</b> Microsoft Agent Framework ว่าค่ายใหญ่ฝั่ง enterprise ออกแบบ agent และ workflow ต่างจาก CrewAI อย่างไร</p>
+  <div class="nav"><button class="btn ghost" id="dReset">เล่นใหม่ทั้งหมด</button></div>
+  <p class="note">อ้างอิง CrewAI รุ่น 1.15.x (ธ.ค. 2026) จาก docs.crewai.com · ชื่อพารามิเตอร์อาจเปลี่ยนในรุ่นถัดไป ตรวจเอกสารล่าสุดก่อนใช้งานจริง</p>
+</section>
+
+</main>
+<script>
+{
+const SH=['<svg viewBox="0 0 24 24"><path d="M12 3l10 18H2z" fill="#fff"/></svg>','<svg viewBox="0 0 24 24"><path d="M12 2l10 10-10 10L2 12z" fill="#fff"/></svg>','<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#fff"/></svg>','<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" fill="#fff"/></svg>'];
+const VIEWS=[['cards','การ์ด'],['quiz','Quiz'],['sort','ลากวาง'],['order','เรียงลำดับ'],['fill','เติมคำ'],['case','เคสจริง'],['done','สรุป']];
+const CARDS=[
+['CrewAI ในหนึ่งภาพ','<p>CrewAI คือ framework Python แบบ open-source (MIT) สำหรับสร้างระบบ multi-agent ปัจจุบันอยู่ที่รุ่น 1.15.x และออกรุ่นใหม่แทบทุกสัปดาห์</p><div class="diag"><div class="row"><span class="pill">Crew</span> ทีม agent ที่คิดและแบ่งงานกันเอง</div><div class="row" style="margin-top:6px"><span class="pill o">Flow</span> โครงงานที่คุมลำดับ เงื่อนไข และ state</div></div><p>เปรียบกับบริษัท: Flow คือ SOP และระบบงานของบริษัท ส่วน Crew คือทีมโปรเจกต์ที่ถูกเรียกมาทำงานที่ต้องใช้ความคิด</p>'],
+['Agent = ใบพรรณนาตำแหน่งงาน','<p>Agent แต่ละตัวถูกนิยามเหมือนเขียน job description</p><div class="diag"><div class="row"><span class="pill">role</span> ตำแหน่ง เช่น Supplier Analyst</div><div class="row" style="margin-top:6px"><span class="pill o">goal</span> เป้าหมายที่ต้องทำให้สำเร็จ</div><div class="row" style="margin-top:6px"><span class="pill y">backstory</span> ประสบการณ์และนิสัยการทำงาน</div><div class="row" style="margin-top:6px"><span class="pill r">tools</span> ระบบที่เข้าถึงได้</div></div><p>ตั้งได้ด้วยว่าให้ส่งงานต่อเพื่อน (allow_delegation ปิดไว้เป็นค่าเริ่มต้น) และคิดวนได้กี่รอบ (max_iter)</p>'],
+['Task = ใบสั่งงานพร้อมเกณฑ์รับมอบ','<p>Task บอกว่า<b>ทำอะไร</b> และ<b>ส่งมอบหน้าตาแบบไหน</b></p><div class="diag">description → ทำอะไร<br>expected_output → งานเสร็จหน้าตาแบบไหน<br>agent → ใครรับผิดชอบ<br>context → ใช้ผลงานจาก task ไหนก่อนหน้า</div><p>อยากได้ผลลัพธ์เป็นโครงสร้างที่ระบบอื่นอ่านต่อได้ ใช้ <span class="pill o">output_pydantic</span> อยากให้คนตรวจก่อนส่งต่อ ใช้ <span class="pill y">human_input</span></p><p>บทเรียนจากหน้างาน: expected_output ที่คลุมเครือคือต้นเหตุอันดับหนึ่งของผลลัพธ์มั่ว</p>'],
+['Crew + Process: ทีมทำงานแบบไหน','<div class="diag"><b>Sequential</b> (ค่าเริ่มต้น)<br>Task 1 → Task 2 → Task 3 ผลงานส่งต่อเป็นทอดๆ<br><br><b>Hierarchical</b><br>Manager → แจกงานให้ agent ตามความถนัด → ตรวจผล</div><p>แบบ hierarchical ต้องกำหนด <span class="pill">manager_llm</span> หรือสร้าง <span class="pill o">manager_agent</span> เอง</p><p>ข้อแลกเปลี่ยน: manager เป็น LLM จึงเพิ่มจำนวนรอบเรียกโมเดล ต้นทุนสูงขึ้น และเส้นทางคาดเดายากกว่า sequential</p>'],
+['Flow: สายงานที่เราคุมเอง','<p>Flow เขียนเป็นคลาส Python แล้วใช้ decorator บอกว่าอะไรเกิดหลังอะไร</p><div class="diag"><span class="pill">@start</span> จุดเริ่มต้น<br><span class="pill o">@listen</span> ทำงานเมื่อขั้นก่อนหน้าเสร็จ และรับผลของขั้นนั้น<br><span class="pill y">@router</span> คืนค่า label เพื่อเลือกเส้นทาง<br><span class="pill r">and_ / or_</span> รอครบทุกขั้น หรือขั้นใดขั้นหนึ่ง</div><p><b>State</b> คือแฟ้มงานที่ทุกขั้นเปิดดูได้ แนะนำให้กำหนดเป็น Pydantic model เพื่อตรวจชนิดข้อมูล</p>'],
+['เริ่มจาก Flow แล้วเรียก Crew','<p>เอกสาร CrewAI แนะนำชัดว่างาน production ให้<b>เริ่มที่ Flow</b> แล้วเรียก Crew เฉพาะจุดที่ต้องใช้ความคิด</p><div class="diag">คำขอเข้า → <b>Flow</b> ตรวจ/แยกเส้นทาง → <b>Crew</b>.kickoff() หาผู้ขาย → <b>Flow</b> บันทึกลง ERP</div><p>งานที่ตายตัวเขียนเป็นโค้ด Python ธรรมดาใน Flow ได้เลย ถูกกว่า เร็วกว่า และตรวจสอบง่ายกว่าให้ agent ทำ</p><p>นี่คือหลักเดียวกับบทที่ 1: workflow ก่อน แล้วใช้ agent เฉพาะส่วนที่จำเป็น</p>'],
+['ตัวคุมคุณภาพและความทนทาน','<div class="diag"><span class="pill">guardrail</span> ตรวจผลของ task ก่อนส่งต่อ เขียนเป็นฟังก์ชัน หรือเขียนเป็นภาษาคนให้ LLM ตรวจ<br><br>ไม่ผ่าน → ส่ง error กลับให้ agent แก้ใหม่ สูงสุด guardrail_max_retries (ค่าเริ่มต้น 3)</div><p><span class="pill o">@human_feedback</span> หยุด Flow รอคนตอบ แล้วเลือกเส้นทางตามคำตอบ</p><p><span class="pill y">@persist</span> เก็บ state (ค่าเริ่มต้นเป็น SQLite) เพื่อ resume ด้วย id เดิมได้ แม้เซิร์ฟเวอร์รีสตาร์ต</p>'],
+['ควรเลือก CrewAI เมื่อไร','<p><b>จุดแข็ง</b>: mental model แบบ "ทีมงาน" อธิบายให้ฝ่ายธุรกิจเข้าใจง่าย ทำต้นแบบเร็ว มี memory, knowledge และเชื่อม MCP ได้</p><p><b>ข้อควรระวัง</b>: ถ้าปล่อยให้ crew ใหญ่และ hierarchical ทำทุกอย่าง จะแพง ช้า และ debug ยาก</p><div class="diag">อยากได้ทีม role-based เร็วๆ → <b>CrewAI</b><br>อยากคุม graph และ state ละเอียดทุกโหนด → <b>LangGraph</b> (บทที่ 13)</div><p>รุ่นล่าสุดย้าย Knowledge ไปใช้ Qdrant แบบ local และทำให้ ChromaDB เป็นตัวเลือกเสริม</p>']
+];
+const QUIZ=[
+{c:'ฝ่ายจัดซื้อสร้าง agent "Supplier Analyst" แต่ผลลัพธ์ยาวเยิ่นเย้อ และรูปแบบเปลี่ยนทุกครั้ง ทำให้นำเข้า ERP ไม่ได้',q:'ควรแก้ที่จุดไหนก่อน?',o:['เขียน backstory ให้ยาวขึ้น','เขียน expected_output ให้ชัด และใช้ output_pydantic','เปลี่ยนเป็น hierarchical process','เพิ่ม agent อีกตัวมาช่วยเขียน'],a:1,e:'ปัญหาคือ "ส่งมอบหน้าตาแบบไหน" ซึ่งเป็นหน้าที่ของ Task การกำหนด expected_output ชัดๆ และบังคับโครงสร้างด้วย Pydantic แก้ตรงจุดที่สุด'},
+{c:'ทีม HR สร้าง Crew ที่มี 3 tasks โดยไม่ได้ตั้งค่า process เลย',q:'tasks จะทำงานอย่างไร?',o:['Manager agent แจกงานเอง','ทำพร้อมกันทั้ง 3 งาน','ทำเรียงตามลำดับที่ประกาศไว้ (sequential)','agent สุ่มเลือกงานเอง'],a:2,e:'ค่าเริ่มต้นของ Crew คือ Process.sequential ถ้าอยากได้ manager ต้องตั้ง Process.hierarchical พร้อม manager_llm หรือ manager_agent เอง'},
+{c:'HR ต้องการระบบ onboarding ที่แยกเส้นทางพนักงานประจำกับ contractor ต้องรออนุมัติหลายวัน และ resume ต่อได้เมื่อระบบรีสตาร์ต',q:'ควรใช้อะไรเป็นโครงหลัก?',o:['Crew แบบ hierarchical ตัวใหญ่ตัวเดียว','Agent ตัวเดียวที่มี tools ครบ','Task ที่ตั้ง async_execution=True','Flow ที่ใช้ @router แยกเส้นทาง และ @persist เก็บ state'],a:3,e:'ลำดับ เงื่อนไข การรอ และการ resume เป็นงานของ Flow ส่วน Crew เรียกใช้เฉพาะขั้นที่ต้องคิด เช่น ร่างแผน onboarding ตามตำแหน่ง'},
+{c:'Task สกัดยอดจากใบแจ้งหนี้ ยอดรวมต้องเท่ากับผลรวมรายการย่อยก่อนส่งให้ task ถัดไป',q:'วิธีที่เชื่อถือได้ที่สุดคือ?',o:['ใส่ guardrail ฟังก์ชันที่คืน (False, error) เมื่อยอดไม่ตรง ให้ agent แก้ใหม่','เขียนใน backstory ว่า "ระวังเรื่องตัวเลข"','ตั้ง manager_llm ให้ตรวจ','ตั้ง markdown=True'],a:0,e:'การตรวจตัวเลขแบบตายตัวควรเป็นโค้ด guardrail ถ้าไม่ผ่าน error จะส่งกลับให้ agent แก้ สูงสุดตาม guardrail_max_retries (ค่าเริ่มต้น 3)'},
+{c:'ทีมการเงินเลือก Process.hierarchical สำหรับงานปิดบัญชี',q:'ใครเป็นคนตัดสินว่า agent ไหนทำ task ไหน?',o:['ผู้ใช้ต้องกำหนดทุกครั้ง','Manager (LLM) แจกงานตามบทบาทและตรวจผล','Task ตัวแรกเป็นคนเลือก','Flow @router เป็นคนเลือก'],a:1,e:'ในโหมด hierarchical manager จะแจกงานตามความถนัดและตรวจผล ข้อดีคือยืดหยุ่น ข้อเสียคือเรียกโมเดลเพิ่มและคาดเดายากกว่า'},
+{c:'ระบบ text-to-SQL ใน Flow มี @router ที่คืน "needs_clarify" หรือ "ready" ตามความชัดของคำถาม',q:'เมื่อ router คืน "ready" เมธอดไหนจะทำงาน?',o:['ทุกเมธอดที่มี @listen','เมธอดถัดไปในไฟล์','เมธอดที่ใส่ @listen("ready")','@start จะวนกลับมาทำใหม่'],a:2,e:'Router คืนค่า label แล้วเฉพาะเมธอดที่ฟัง label นั้นด้วย @listen("ready") จะทำงาน ทำให้แยกเส้นทางได้ชัดและวาดแผนภาพด้วย flow plot ได้'}
+];
+const SORT={b:[['agent','Agent','ใครทำ'],['task','Task','ทำอะไร/ส่งอะไร'],['flow','Flow','ลำดับ/state']],c:[
+['role: Senior AP Analyst','agent'],['backstory: ประสบการณ์ 10 ปีในงานเจ้าหนี้','agent'],['allow_delegation=True ส่งงานต่อเพื่อนร่วมทีมได้','agent'],
+['expected_output: ตารางผู้ขาย 3 รายพร้อมราคา','task'],['context=[research_task] ใช้ผลงานจากงานก่อนหน้า','task'],['human_input=True ให้คนตรวจคำตอบสุดท้าย','task'],
+['@router คืนค่า approve หรือ reject','flow'],['@persist เก็บ state ไว้ resume ทีหลัง','flow'],['@listen(and_(a, b)) รอให้สองขั้นเสร็จก่อน','flow']]};
+const ORDER=['@start รับคำขอซื้อ แล้วเก็บลง state','@router ตรวจวงเงิน แล้วเลือกเส้นทาง','@listen เรียก Crew.kickoff(inputs) ให้ทีม agent หาผู้ขาย','Agents ทำ task ตามลำดับ ส่งผลต่อกันผ่าน context','@human_feedback ให้ผู้จัดการอนุมัติ แล้ว Flow บันทึกผลลง ERP'];
+const FILL={s:['Agent ใน CrewAI ถูกนิยามด้วย role, goal และ {0}','Task ที่ดีต้องระบุ {1} ให้ชัดว่างานเสร็จหน้าตาเป็นอย่างไร','ถ้าไม่ตั้งค่าอะไร Crew จะใช้ process แบบ {2}','แบบ hierarchical ต้องมี {3} คอยแจกงานและตรวจผล','ใน Flow เมธอดที่ใส่ {4} จะคืน label เพื่อเลือกเส้นทางถัดไป'],a:['backstory','expected_output','sequential','manager','@router'],x:['@start','hierarchical','tools']};
+const CASE={ctx:'ผู้อำนวยการจัดซื้อขอระบบ AI ที่สร้างด้วย CrewAI: รับคำขอซื้อ หาผู้ขาย เทียบราคา ส่ง RFQ และสรุปเสนออนุมัติ ปริมาณราว 400 คำขอต่อเดือน',s:[
+{q:'คุณจะออกแบบโครงสร้างอย่างไร?',o:[['Crew แบบ hierarchical 6 agents ให้ manager ตัดสินทุกอย่างตั้งแต่ต้นจนจบ',0,'Manager ที่เป็น LLM ต้องตัดสินทุกขั้น ทำให้แพง ช้า และตรวจสอบย้อนหลังยาก งานส่วนใหญ่ เช่น ตรวจวงเงิน ไม่ต้องใช้ความคิดเลย'],['Flow เป็นโครงหลัก ใช้ @router แยกตามวงเงิน และเรียก Crew เล็กๆ (Researcher + Analyst) เฉพาะช่วงหาผู้ขาย',300,'ถูกต้อง ตรงกับแนวทาง "เริ่มจาก Flow" ของ CrewAI ส่วนที่ตายตัวเป็นโค้ด ส่วนที่ต้องคิดให้ Crew ทำ คุมต้นทุนและตรวจสอบได้'],['Agent ตัวเดียวที่มี tools ทุกอย่าง',100,'ใช้ทำต้นแบบได้ แต่ prompt จะบวมเมื่องานโต และไม่มีจุดควบคุมลำดับ การรออนุมัติ หรือ state ที่ชัดเจน']]},
+{q:'Analyst บางครั้งลืมใส่ราคา และ JSON ที่ได้ทำให้นำเข้า ERP พัง ควรทำอย่างไร?',o:[['เพิ่ม backstory ว่า "ละเอียดรอบคอบมาก"',100,'อาจช่วยได้นิดหน่อย แต่ไม่รับประกันอะไร ปัญหารูปแบบข้อมูลต้องแก้ด้วยกลไก ไม่ใช่คำขอร้อง'],['ใช้ output_pydantic บังคับโครงสร้าง และ guardrail ตรวจว่ามีราคาครบ ถ้าไม่ผ่านให้ agent แก้ใหม่',300,'ถูกต้อง Pydantic คุมรูปแบบ guardrail คุมเนื้อหา และ error จะถูกส่งกลับให้ agent แก้จนผ่านหรือครบจำนวน retry'],['เปิด allow_delegation ให้ทุก agent',0,'การส่งงานต่อกันไม่ได้แก้เรื่องรูปแบบข้อมูล แถมเพิ่มรอบเรียกโมเดลและความสับสน']]},
+{q:'PO เกิน 1 ล้านบาทต้องรออนุมัติราว 2 วัน และเซิร์ฟเวอร์อาจรีสตาร์ตระหว่างนั้น ควรทำอย่างไร?',o:[['ใช้ @persist เก็บ state และ @human_feedback หยุดรอ แล้ว resume ด้วย id เดิมเมื่อได้คำตอบ',300,'ถูกต้อง งานไม่หายแม้รีสตาร์ต และไม่ต้องให้ agent หาผู้ขายซ้ำ ประหยัดทั้งเวลาและค่าโมเดล'],['ให้ Crew วนรอใน loop จนกว่าจะได้คำตอบ',0,'กินทรัพยากรและค่าโมเดลโดยเปล่าประโยชน์ และงานหายทันทีเมื่อเซิร์ฟเวอร์รีสตาร์ต'],['ส่งอีเมลหาผู้จัดการ แล้วเริ่ม run ใหม่ตั้งแต่ต้นเมื่ออนุมัติ',100,'ใช้ได้แต่สิ้นเปลือง ต้องหาผู้ขายใหม่ทั้งหมด และผลอาจไม่ตรงกับที่ผู้จัดการเห็นตอนอนุมัติ']]}]};
+
+const K='agentic-l14-v1';
+let S={v:0,card:0,quiz:{},sort:null,order:null,fill:null,cas:{},wrong:[]};
+try{const t=JSON.parse(localStorage.getItem(K));if(t)S=Object.assign(S,t)}catch(e){}
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
+const $=id=>document.getElementById(id);
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const qPts=()=>Object.values(S.quiz).reduce((s,x)=>s+x.p,0);
+const casPts=()=>Object.values(S.cas).reduce((s,x)=>s+x,0);
+const total=()=>qPts()+(S.sort||0)+(S.order||0)+(S.fill||0)+casPts();
+const addWrong=t=>{if(!S.wrong.includes(t))S.wrong.push(t)};
+
+const route=$('route');
+route.insertAdjacentHTML('beforeend',VIEWS.map((v,i)=>`<button class="st" data-i="${i}" aria-label="${v[1]}"></button>`).join(''));
+route.addEventListener('click',e=>{const b=e.target.closest('.st');if(b)go(+b.dataset.i)});
+function go(i){clearInterval(tmr);S.v=i;save();VIEWS.forEach((v,j)=>$('v-'+v[0]).classList.toggle('show',j===i));
+  route.querySelectorAll('.st').forEach((b,j)=>{b.classList.toggle('on',j<=i);b.classList.toggle('cur',j===i)});
+  $('fill').style.width=`calc(${i/(VIEWS.length-1)*100}% - ${i/(VIEWS.length-1)*20}px)`;
+  $('stLabel').textContent=`สถานี ${i+1}/${VIEWS.length} · ${VIEWS[i][1]}`;
+  ({quiz:startQuiz,sort:renderSort,order:renderOrder,fill:renderFill,case:renderCase,done:renderDone})[VIEWS[i][0]]?.();
+  window.scrollTo({top:0,behavior:'smooth'})}
+const upd=()=>{$('scoreTop').textContent=total().toLocaleString()+' คะแนน';save()};
+const nextBtn=(lab,fn)=>{const b=document.createElement('button');b.className='btn';b.textContent=lab;b.style.width='100%';b.style.marginTop='12px';b.onclick=fn;return b};
+
+/* cards */
+const deck=$('deck');
+deck.innerHTML=CARDS.map((c,i)=>`<article class="cardx"><div class="n">การ์ด ${i+1}/${CARDS.length}</div><h3>${c[0]}</h3>${c[1]}</article>`).join('');
+$('dots').innerHTML=CARDS.map(()=>'<i></i>').join('');
+const curCard=()=>Math.round(deck.scrollLeft/deck.clientWidth);
+const paintDots=()=>{const c=curCard();$('dots').querySelectorAll('i').forEach((d,i)=>d.classList.toggle('on',i===c));$('cNext').textContent=c===CARDS.length-1?'ไปทำ Quiz':'ถัดไป';S.card=c;save()};
+deck.addEventListener('scroll',()=>requestAnimationFrame(paintDots));
+const toCard=i=>deck.children[i]?.scrollIntoView({behavior:'smooth',block:'nearest',inline:'center'});
+$('cPrev').onclick=()=>toCard(Math.max(0,curCard()-1));
+$('cNext').onclick=()=>{const c=curCard();c>=CARDS.length-1?go(1):toCard(c+1)};
+document.addEventListener('keydown',e=>{if(S.v!==0)return;if(e.key==='ArrowRight')$('cNext').click();if(e.key==='ArrowLeft')$('cPrev').click()});
+
+/* quiz */
+let qi=0,tmr=null,left=20;
+function startQuiz(){qi=0;while(S.quiz[qi]&&qi<QUIZ.length)qi++;qi<QUIZ.length?showQ():quizEnd()}
+function showQ(){const q=QUIZ[qi];clearInterval(tmr);left=20;
+  $('qCtx').textContent=q.c;$('qText').textContent=q.q;$('qNum').textContent=`ข้อ ${qi+1}/${QUIZ.length}`;$('qFb').innerHTML='';
+  $('qAns').innerHTML=q.o.map((o,i)=>`<button class="a a${i}" data-i="${i}">${SH[i]}<span>${o}</span></button>`).join('');
+  const bar=$('qBar');bar.style.transition='none';bar.style.width='100%';
+  requestAnimationFrame(()=>{bar.style.transition='width 20s linear';bar.style.width='0%'});
+  $('qLeft').textContent='20 วิ';
+  tmr=setInterval(()=>{left--;$('qLeft').textContent=Math.max(0,left)+' วิ';if(left<=0)answer(-1)},1000)}
+$('qAns').addEventListener('click',e=>{const b=e.target.closest('.a');if(b&&!b.disabled)answer(+b.dataset.i)});
+function answer(i){clearInterval(tmr);const q=QUIZ[qi],ok=i===q.a;
+  const bar=$('qBar');bar.style.transition='none';bar.style.width=bar.getBoundingClientRect().width/bar.parentNode.clientWidth*100+'%';
+  const p=ok?Math.round(500+500*Math.max(0,left)/20):0;S.quiz[qi]={p,ok};if(!ok)addWrong('Quiz: '+q.q+' → '+q.o[q.a]);upd();
+  $('qAns').querySelectorAll('.a').forEach((b,j)=>{b.disabled=true;if(j===q.a)b.classList.add('right');else b.classList.add('dim')});
+  const f=$('qFb');f.innerHTML=`<div class="fb ${ok?'ok':'no'}"><b>${ok?'ถูกต้อง!':i<0?'หมดเวลา':'ยังไม่ใช่'}</b><span class="pts">${ok?'+'+p+' คะแนน':'คำตอบ: '+q.o[q.a]}</span><p style="margin:6px 0 0">${q.e}</p></div>`;
+  f.appendChild(nextBtn(qi<QUIZ.length-1?'ข้อถัดไป':'ไปสถานีถัดไป',()=>{qi++;qi<QUIZ.length?showQ():go(2)}));
+  f.scrollIntoView({behavior:'smooth',block:'nearest'})}
+function quizEnd(){$('qCtx').textContent='ทำครบแล้ว';$('qText').textContent=`ได้ ${qPts().toLocaleString()} คะแนน`;$('qAns').innerHTML='';$('qFb').innerHTML='';
+  const f=$('qFb');f.appendChild(nextBtn('ทำ Quiz ใหม่',()=>{S.quiz={};upd();startQuiz()}));f.appendChild(nextBtn('ไปสถานีถัดไป',()=>go(2)))}
+
+/* sort: drag or tap */
+let sel=null;
+function renderSort(){const bank=$('sBank');$('sFb').innerHTML='';sel=null;
+  bank.innerHTML=shuffle(SORT.c.map((c,i)=>i)).map(i=>`<button class="chip" data-i="${i}">${SORT.c[i][0]}</button>`).join('');
+  $('sBuckets').innerHTML=SORT.b.map(b=>`<button class="bk" data-k="${b[0]}"><h4>${b[1]}</h4><small>${b[2]}</small><span class="cnt">0 ใบ</span></button>`).join('')}
+const place=(chip,bk)=>{chip.dataset.k=bk.dataset.k;chip.dataset.lab=SORT.b.find(b=>b[0]===bk.dataset.k)[1];chip.classList.remove('sel','good','badc');sel=null;
+  document.querySelectorAll('.bk').forEach(b=>b.querySelector('.cnt').textContent=document.querySelectorAll('#sBank .chip[data-k="'+b.dataset.k+'"]').length+' ใบ')};
+let drag=null;
+document.addEventListener('pointerdown',e=>{const c=e.target.closest('#v-sort .chip');if(!c)return;drag={c,x:e.clientX,y:e.clientY,g:null}});
+document.addEventListener('pointermove',e=>{if(!drag)return;
+  if(!drag.g&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>8){drag.g=drag.c.cloneNode(true);drag.g.classList.add('ghostchip');document.body.appendChild(drag.g);drag.c.style.opacity=.3}
+  if(drag.g){e.preventDefault();drag.g.style.left=e.clientX+'px';drag.g.style.top=e.clientY+'px';
+    const bk=document.elementFromPoint(e.clientX,e.clientY)?.closest('.bk');document.querySelectorAll('.bk').forEach(b=>b.classList.toggle('hot',b===bk))}},{passive:false});
+document.addEventListener('pointerup',e=>{if(!drag)return;const d=drag;drag=null;
+  if(d.g){d.g.remove();d.c.style.opacity='';const bk=document.elementFromPoint(e.clientX,e.clientY)?.closest('.bk');document.querySelectorAll('.bk').forEach(b=>b.classList.remove('hot'));if(bk)place(d.c,bk);d.c.dataset.skip='1';setTimeout(()=>delete d.c.dataset.skip,60)}});
+$('v-sort').addEventListener('click',e=>{const c=e.target.closest('.chip');
+  if(c){if(c.dataset.skip){delete c.dataset.skip;return}if(sel===c){sel.classList.remove('sel');sel=null;return}sel?.classList.remove('sel');sel=c;c.classList.add('sel');return}
+  const bk=e.target.closest('.bk');if(bk&&sel)place(sel,bk)});
+$('sReset').onclick=renderSort;
+$('sCheck').onclick=()=>{if($('sBank').querySelector('.chip:not([data-k])')){$('sFb').innerHTML='<div class="fb no"><b>ยังเหลือการ์ด</b>วางให้ครบทุกใบก่อนนะครับ</div>';return}
+  let n=0;[1].forEach(()=>$('sBank').querySelectorAll('.chip').forEach(c=>{const ok=SORT.c[c.dataset.i][1]===c.dataset.k;c.classList.add(ok?'good':'badc');if(ok)n++;else addWrong('ลากวาง: "'+SORT.c[c.dataset.i][0]+'" → '+SORT.b.find(b=>b[0]===SORT.c[c.dataset.i][1])[1])}));
+  S.sort=n*100;upd();const f=$('sFb');f.innerHTML=`<div class="fb ${n===9?'ok':'no'}"><b>ถูก ${n}/9</b><span class="pts">+${n*100} คะแนน</span><p style="margin:6px 0 0">หลักจำง่ายๆ: Agent = ใครทำ (บทบาท นิสัย เครื่องมือ สิทธิ์ส่งงานต่อ) · Task = ทำอะไรและส่งมอบแบบไหน · Flow = ลำดับ เงื่อนไข และ state ของทั้งระบบ ใบที่ขอบแดงคือใบที่วางผิด</p></div>`;f.appendChild(nextBtn('ไปสถานีถัดไป',()=>go(3)))};
+
+/* order */
+let picked=[];
+function renderOrder(){picked=[];$('oFb').innerHTML='';drawOrder()}
+function drawOrder(){$('oSeq').innerHTML=picked.map(i=>`<div class="chip">${ORDER[i]}</div>`).join('')||'<p class="note">ยังไม่ได้เลือก แตะขั้นตอนแรกด้านล่าง</p>';
+  const rest=ORDER.map((_,i)=>i).filter(i=>!picked.includes(i));
+  $('oBank').innerHTML=(drawOrder.mix=drawOrder.mix&&drawOrder.mix.length===ORDER.length?drawOrder.mix:shuffle(ORDER.map((_,i)=>i))).filter(i=>rest.includes(i)).map(i=>`<button class="chip" data-i="${i}">${ORDER[i]}</button>`).join('')}
+$('oBank').addEventListener('click',e=>{const c=e.target.closest('.chip');if(c){picked.push(+c.dataset.i);drawOrder()}});
+$('oUndo').onclick=()=>{picked.pop();drawOrder()};
+$('oCheck').onclick=()=>{if(picked.length<ORDER.length){$('oFb').innerHTML='<div class="fb no"><b>ยังไม่ครบ</b>เลือกให้ครบ 5 ขั้นก่อนครับ</div>';return}
+  let n=picked.filter((v,i)=>v===i).length;const ok=n===ORDER.length;S.order=ok?500:n*60;if(!ok)addWrong('ลำดับ Flow + Crew: '+ORDER.join(' → '));upd();
+  const f=$('oFb');f.innerHTML=`<div class="fb ${ok?'ok':'no'}"><b>${ok?'เรียงถูกทั้งหมด!':'ถูกตำแหน่ง '+n+'/5'}</b><span class="pts">+${S.order} คะแนน</span><p style="margin:6px 0 0">ลำดับที่ถูกต้องคือ ${ORDER.join(' → ')} สังเกตว่า Flow เป็นเจ้าของจุดเริ่ม การแยกเส้นทาง การรออนุมัติ และการบันทึกผล ส่วน Crew ทำเฉพาะช่วงกลางที่ต้องใช้ความคิด นี่คือแนวทาง "เริ่มจาก Flow แล้วเรียก Crew" ที่เอกสาร CrewAI แนะนำครับ</p></div>`;f.appendChild(nextBtn('ไปสถานีถัดไป',()=>go(4)))};
+
+/* fill */
+let fv=[],ff=0;
+function renderFill(){fv=FILL.a.map(()=>null);ff=0;$('fFb').innerHTML='';drawFill()}
+function drawFill(){$('fSents').innerHTML=FILL.s.map(s=>`<div class="sent">${s.replace(/\{(\d)\}/,(m,d)=>`<button class="blank${+d===ff?' focus':''}" data-b="${d}">${fv[d]??'______'}</button>`)}</div>`).join('');
+  $('fBank').innerHTML=FILL.mix.filter(w=>!fv.includes(w)).map(w=>`<button class="chip">${w}</button>`).join('')}
+FILL.mix=shuffle(FILL.a.concat(FILL.x));
+$('fSents').addEventListener('click',e=>{const b=e.target.closest('.blank');if(!b)return;const d=+b.dataset.b;if(fv[d]&&ff===d)fv[d]=null;ff=d;drawFill()});
+$('fBank').addEventListener('click',e=>{const c=e.target.closest('.chip');if(!c)return;fv[ff]=c.textContent;const nx=fv.findIndex(v=>v===null);ff=nx<0?ff:nx;drawFill()});
+$('fReset').onclick=renderFill;
+$('fCheck').onclick=()=>{if(fv.includes(null)){$('fFb').innerHTML='<div class="fb no"><b>ยังมีช่องว่าง</b>เติมให้ครบ 5 ช่องก่อนครับ</div>';return}
+  let n=0;document.querySelectorAll('.blank').forEach(b=>{const d=+b.dataset.b,ok=fv[d]===FILL.a[d];b.classList.remove('focus');b.classList.add(ok?'good':'badc');if(ok)n++;else addWrong('เติมคำ: '+FILL.s[d].replace(/\{\d\}/,FILL.a[d]))});
+  S.fill=n*100;upd();const f=$('fFb');f.innerHTML=`<div class="fb ${n===5?'ok':'no'}"><b>ถูก ${n}/5</b><span class="pts">+${n*100} คะแนน</span><p style="margin:6px 0 0">เฉลย: ${FILL.a.join(' · ')}</p></div>`;f.appendChild(nextBtn('ไปเคสจริง',()=>go(5)))};
+
+/* case */
+let ki=0;
+function renderCase(){$('kCtx').textContent=CASE.ctx;ki=0;while(S.cas[ki]!==undefined&&ki<CASE.s.length)ki++;ki<CASE.s.length?showK():go(6)}
+function showK(){const s=CASE.s[ki];$('kStep').textContent=`การตัดสินใจ ${ki+1}/${CASE.s.length}`;$('kQ').textContent=s.q;$('kFb').innerHTML='';
+  $('kOpts').innerHTML=s.o.map((o,i)=>`<button class="opt" data-i="${i}">${o[0]}</button>`).join('')}
+$('kOpts').addEventListener('click',e=>{const b=e.target.closest('.opt');if(!b||b.disabled)return;const s=CASE.s[ki],o=s.o[+b.dataset.i],best=Math.max(...s.o.map(x=>x[1]));
+  S.cas[ki]=o[1];if(o[1]<best)addWrong('เคส: '+s.q+' → '+s.o.find(x=>x[1]===best)[0]);upd();
+  $('kOpts').querySelectorAll('.opt').forEach(x=>{x.disabled=true;if(x!==b)x.style.opacity=.45});b.classList.add('pick');
+  const f=$('kFb');f.innerHTML=`<div class="fb ${o[1]===best?'ok':'no'}"><b>${o[1]===best?'ตัดสินใจได้ดีมาก':'ยังไม่ใช่ทางที่ดีที่สุด'}</b><span class="pts">+${o[1]} คะแนน</span><p style="margin:6px 0 0">${o[2]}</p></div>`;
+  f.appendChild(nextBtn(ki<CASE.s.length-1?'สถานการณ์ถัดไป':'ดูสรุป',()=>{ki++;ki<CASE.s.length?showK():go(6)}))});
+
+/* done */
+function renderDone(){$('dTotal').textContent=total().toLocaleString();
+  const rows=[['Quiz',qPts(),6000],['ลากวาง',S.sort||0,900],['เรียงลำดับ',S.order||0,500],['เติมคำ',S.fill||0,500],['เคสจริง',casPts(),900]];
+  $('dRows').innerHTML=rows.map(r=>`<div class="r"><span>${r[0]}</span><span>${r[1].toLocaleString()} / ${r[2].toLocaleString()}</span></div>`).join('');
+  const w=$('dWrong');w.innerHTML='';if(S.wrong.length){w.innerHTML='<h3>ข้อที่ควรกลับมาทบทวน</h3><ul class="wrong"></ul><p class="note">ข้อเหล่านี้จะวนกลับมาในบทถัดๆ ไป</p>';const ul=w.querySelector('ul');S.wrong.forEach(t=>{const li=document.createElement('li');li.textContent=t;ul.appendChild(li)})}}
+$('dReset').onclick=()=>{S={v:0,card:0,quiz:{},sort:null,order:null,fill:null,cas:{},wrong:[]};save();upd();renderSort();renderOrder();renderFill();toCard(0);go(0)};
+
+renderSort();renderOrder();renderFill();upd();go(Math.min(S.v||0,VIEWS.length-1));
+}
+</script>
+</body>
+</html>

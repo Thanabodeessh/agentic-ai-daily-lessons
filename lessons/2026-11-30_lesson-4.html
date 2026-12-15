@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>บทที่ 4 Tool use</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE: a friendly coach on a morning train, playful but clear
+   IDEA: a BTS line map, each station is one activity of the lesson
+   PICTURE: the route strip on top, large answer tiles like a game show
+   COLOUR and TYPE: white or night ground, line green, four game tile colours; IBM Plex Sans Thai
+   LAYOUT: one thumb column, one station on screen at a time */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c1311);--card:light-dark(#f2f6f3,#16201c);--ink:light-dark(#10201a,#e8f1ec);--mute:light-dark(#4d6359,#9db3a8);--line:#2f9e44;--line2:light-dark(#d5e6da,#24352d);--ok:#1f9d55;--bad:#d6334a;--r:#e21b3c;--b:#1368ce;--y:#c98f00;--g:#26890c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "IBM Plex Sans Thai",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible,.chip:focus-visible{outline:3px solid var(--b);outline-offset:2px}
+.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line2);padding:10px 16px 8px}
+.top h1{font-size:15px;margin:0 0 6px;font-weight:600;color:var(--mute)}
+.route{position:relative;display:flex;justify-content:space-between;align-items:center;height:34px}
+.route::before{content:"";position:absolute;left:10px;right:10px;top:50%;height:6px;margin-top:-3px;border-radius:3px;background:var(--line2)}
+.route .fill{position:absolute;left:10px;top:50%;height:6px;margin-top:-3px;border-radius:3px;background:var(--line);transition:width .4s}
+.st{position:relative;width:22px;height:22px;border-radius:50%;background:var(--bg);border:4px solid var(--line2);padding:0}
+.st.on{border-color:var(--line)}.st.cur{background:var(--line);box-shadow:0 0 0 5px color-mix(in srgb,var(--line) 25%,transparent)}
+.stname{font-size:13px;color:var(--mute);margin-top:4px;display:flex;justify-content:space-between}
+.stname b{color:var(--ink);font-weight:600}
+main{max-width:640px;margin:0 auto;padding:18px 16px 120px}
+h2{font-size:clamp(26px,7vw,34px);line-height:1.15;margin:4px 0 6px;text-wrap:balance}
+.lead{color:var(--mute);margin:0 0 16px}
+.view{display:none}.view.show{display:block;animation:in .35s ease}
+@keyframes in{from{opacity:0;transform:translateY(10px)}}
+@media(prefers-reduced-motion:reduce){.view.show{animation:none}.route .fill,.bar i{transition:none}}
+.deck{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:8px;scrollbar-width:none}
+.deck::-webkit-scrollbar{display:none}
+.cardx{flex:0 0 100%;scroll-snap-align:center;background:var(--card);border-radius:20px;padding:22px 20px;min-height:380px}
+.cardx .n{font-size:13px;color:var(--mute)}
+.cardx h3{font-size:23px;line-height:1.25;margin:6px 0 10px}
+.cardx p{margin:0 0 10px}
+.diag{font-size:15px;background:var(--bg);border-radius:12px;padding:12px;margin:10px 0;border:1px solid var(--line2)}
+.diag .row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.pill{display:inline-block;padding:3px 10px;border-radius:99px;background:var(--line);color:#fff;font-size:14px;font-weight:600}
+.pill.o{background:var(--b)}.pill.y{background:var(--y)}.pill.r{background:var(--r)}
+.nav{display:flex;gap:10px;margin-top:14px}
+.btn{min-height:50px;padding:0 20px;border-radius:14px;background:var(--line);color:#fff;font-weight:700;flex:1}
+.btn.ghost{background:var(--card);color:var(--ink);flex:0 0 auto}
+.btn:disabled{opacity:.4}
+.dots{display:flex;gap:6px;justify-content:center;margin-top:10px}.dots i{width:8px;height:8px;border-radius:50%;background:var(--line2)}.dots i.on{background:var(--line)}
+.qbox{background:var(--card);border-radius:18px;padding:16px 18px;margin-bottom:12px}
+.ctx{font-size:15px;color:var(--mute);margin:0 0 6px}
+.qtext{font-size:20px;font-weight:600;line-height:1.4;margin:0}
+.bar{height:8px;background:var(--line2);border-radius:4px;overflow:hidden;margin:10px 0 4px}.bar i{display:block;height:100%;background:var(--y);width:100%}
+.meta{display:flex;justify-content:space-between;font-size:14px;color:var(--mute)}
+.ans{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+@media(min-width:520px){.ans{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.a{display:flex;align-items:center;gap:12px;min-height:68px;padding:12px 14px;border-radius:14px;color:#fff;font-weight:600;text-align:left;line-height:1.35;box-shadow:0 4px 0 rgba(0,0,0,.22);transition:transform .1s,opacity .2s}
+.a:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.22)}
+.a svg{flex:none;width:26px;height:26px}
+.a0{background:var(--r)}.a1{background:var(--b)}.a2{background:var(--y)}.a3{background:var(--g)}
+.a.dim{opacity:.3}.a.right{outline:4px solid var(--ink);outline-offset:2px}
+.fb{border-radius:16px;padding:14px 16px;margin-top:12px;border:2px solid}
+.fb.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 10%,transparent)}
+.fb.no{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 10%,transparent)}
+.fb b{display:block;font-size:18px}
+.pts{font-size:15px;color:var(--mute)}
+.bank{display:flex;flex-wrap:wrap;gap:8px;min-height:52px;padding:10px;border:2px dashed var(--line2);border-radius:14px;margin-bottom:12px}
+.chip{padding:9px 12px;border-radius:12px;background:var(--card);border:2px solid var(--line2);font-size:15px;line-height:1.35;text-align:left;touch-action:none;user-select:none;-webkit-user-select:none}
+.chip.sel{border-color:var(--b);background:color-mix(in srgb,var(--b) 14%,var(--card))}
+.chip.good{border-color:var(--ok)}.chip.badc{border-color:var(--bad)}
+.ghostchip{position:fixed;z-index:50;pointer-events:none;opacity:.9;transform:translate(-50%,-60%) rotate(-2deg);box-shadow:0 8px 20px rgba(0,0,0,.25);max-width:80vw}
+.buckets{position:sticky;bottom:0;z-index:3;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;background:var(--bg);padding:10px 0 12px}
+.bk{border-radius:16px;padding:8px 6px;border:2px solid var(--line2);min-height:70px;text-align:center;background:var(--card)}
+.bk .cnt{display:block;font-size:13px;color:var(--mute)}
+.chip[data-lab]::after{content:"  → " attr(data-lab);font-weight:700;color:var(--b);white-space:nowrap}
+.bk.hot{border-color:var(--b);background:color-mix(in srgb,var(--b) 8%,transparent)}
+.bk h4{margin:0;font-size:16px}
+.bk small{display:block;color:var(--mute);font-size:12px}
+.seq{counter-reset:s;display:grid;gap:8px;margin-bottom:12px}
+.seq .chip{display:flex;gap:10px;align-items:center;width:100%}
+.seq .chip::before{counter-increment:s;content:counter(s);flex:none;width:28px;height:28px;border-radius:50%;background:var(--line);color:#fff;display:grid;place-items:center;font-weight:700;font-size:14px}
+.sent{background:var(--card);border-radius:14px;padding:12px 14px;margin-bottom:10px;line-height:2.1}
+.blank{display:inline-block;min-width:96px;min-height:38px;padding:0 10px;border-radius:10px;border:2px dashed var(--mute);vertical-align:middle;line-height:34px;font-weight:600;text-align:center}
+.blank.focus{border-color:var(--b);border-style:solid}
+.blank.good{border:2px solid var(--ok)}.blank.badc{border:2px solid var(--bad)}
+.opt{display:block;width:100%;text-align:left;padding:14px 16px;border-radius:14px;background:var(--card);border:2px solid var(--line2);margin-bottom:10px;line-height:1.45;min-height:56px}
+.opt.pick{border-color:var(--b)}
+.big{font-size:clamp(44px,14vw,64px);font-weight:700;line-height:1;color:var(--line)}
+.rows .r{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line2)}
+.rows .r span:last-child{white-space:nowrap;font-weight:600}
+.script{background:var(--card);border-left:5px solid var(--line);border-radius:12px;padding:14px 16px;margin:12px 0}
+.note{font-size:13px;color:var(--mute)}
+ul.wrong{padding-left:20px}ul.wrong li{margin-bottom:6px}
+</style>
+</head>
+<body>
+<a href="../" style="display:block;padding:8px 12px">← บทเรียนทั้งหมด</a>
+
+<header class="top">
+  <h1>บทที่ 4/30 · Tool use / function calling · ~60 นาที</h1>
+  <div class="route" id="route"><span class="fill" id="fill"></span></div>
+  <div class="stname"><span id="stLabel"></span><b id="scoreTop">0 คะแนน</b></div>
+</header>
+<main>
+
+<section class="view" id="v-cards">
+  <h2>สถานี 1: การ์ดแนวคิด</h2>
+  <p class="lead">ปัดซ้ายทีละการ์ด อ่านช้าๆ ไม่มีจับเวลา</p>
+  <div class="deck" id="deck"></div>
+  <div class="dots" id="dots"></div>
+  <div class="nav"><button class="btn ghost" id="cPrev">ก่อนหน้า</button><button class="btn" id="cNext">ถัดไป</button></div>
+</section>
+
+<section class="view" id="v-quiz">
+  <h2>สถานี 2: Quiz</h2>
+  <p class="lead">ข้อละ 20 วินาที ตอบไวได้คะแนนเยอะ</p>
+  <div class="qbox"><p class="ctx" id="qCtx"></p><p class="qtext" id="qText"></p>
+    <div class="bar"><i id="qBar"></i></div><div class="meta"><span id="qNum"></span><span id="qLeft"></span></div></div>
+  <div class="ans" id="qAns"></div>
+  <div id="qFb"></div>
+</section>
+
+<section class="view" id="v-sort">
+  <h2>สถานี 3: ลากไปใส่กล่อง</h2>
+  <p class="lead">หลักออกแบบแต่ละข้อ ช่วยปรับส่วนไหนของ tool? คำอธิบาย, Input schema หรือ Output? ลากการ์ดไปวางที่กล่องด้านล่าง หรือแตะการ์ดแล้วแตะกล่อง (แตะซ้ำเพื่อย้ายได้)</p>
+  <div class="bank" id="sBank"></div>
+  <div class="buckets" id="sBuckets"></div>
+  <div class="nav"><button class="btn ghost" id="sReset">เริ่มใหม่</button><button class="btn" id="sCheck">ตรวจคำตอบ</button></div>
+  <div id="sFb"></div>
+</section>
+
+<section class="view" id="v-order">
+  <h2>สถานี 4: เรียงลำดับ Function calling</h2>
+  <p class="lead">แตะขั้นตอนตามลำดับที่เกิดขึ้นจริงในการเรียก tool หนึ่งรอบ</p>
+  <div class="seq" id="oSeq"></div>
+  <div class="bank" id="oBank"></div>
+  <div class="nav"><button class="btn ghost" id="oUndo">ย้อน 1 ขั้น</button><button class="btn" id="oCheck">ตรวจคำตอบ</button></div>
+  <div id="oFb"></div>
+</section>
+
+<section class="view" id="v-fill">
+  <h2>สถานี 5: เติมคำในช่องว่าง</h2>
+  <p class="lead">แตะช่องว่าง แล้วแตะคำด้านล่าง</p>
+  <div id="fSents"></div>
+  <div class="bank" id="fBank"></div>
+  <div class="nav"><button class="btn ghost" id="fReset">ล้าง</button><button class="btn" id="fCheck">ตรวจคำตอบ</button></div>
+  <div id="fFb"></div>
+</section>
+
+<section class="view" id="v-case">
+  <h2>สถานี 6: เคสจริง ออกแบบ tool ให้ agent จัดซื้อ</h2>
+  <p class="lead" id="kCtx"></p>
+  <div class="qbox"><p class="ctx" id="kStep"></p><p class="qtext" id="kQ"></p></div>
+  <div id="kOpts"></div>
+  <div id="kFb"></div>
+</section>
+
+<section class="view" id="v-done">
+  <h2>ถึงปลายทางแล้ว</h2>
+  <div class="big" id="dTotal"></div>
+  <p class="lead">คะแนนรวมวันนี้</p>
+  <div class="rows" id="dRows"></div>
+  <h3>อธิบายให้หัวหน้าฟังใน 30 วินาที</h3>
+  <div class="script">“Function calling คือวิธีที่ AI ใช้ระบบของเรา โมเดลไม่ได้กดปุ่มเอง มันแค่เขียนใบสั่งงานว่าอยากเรียก tool ไหน ด้วยค่าอะไร แล้วโค้ดของเราเป็นคนตรวจและรันจริง ดังนั้น agent จะเก่งแค่ไหนขึ้นกับ tool ที่เราให้ tool ที่ดีคือ tool ระดับงาน ไม่ใช่ห่อทุก API มีชื่อและคำอธิบายชัดเหมือนบรีฟพนักงานใหม่ มี schema ที่ส่งค่าผิดได้ยาก ส่งผลลัพธ์กลับแบบกระชับ และมี error ที่บอกทางแก้ ส่วน tool ที่แก้ข้อมูลหรือจ่ายเงินต้องแยกสิทธิ์และให้คนอนุมัติก่อนเสมอ”</div>
+  <div id="dWrong"></div>
+  <p><b>บทพรุ่งนี้:</b> MCP (host / client / server) มาตรฐานกลางที่ทำให้ tool ชุดเดียวเสียบใช้ได้กับหลาย agent</p>
+  <div class="nav"><button class="btn ghost" id="dReset">เล่นใหม่ทั้งหมด</button></div>
+  <p class="note">ข้อมูล ณ 30 พ.ย. 2026 จากเอกสาร tool use ของ Anthropic และ function calling ของ OpenAI · ชื่อ tool ตัวเลข และบริษัทในเคสเป็นตัวอย่างสมมติ</p>
+</section>
+
+</main>
+<script>
+{
+const SH=['<svg viewBox="0 0 24 24"><path d="M12 3l10 18H2z" fill="#fff"/></svg>','<svg viewBox="0 0 24 24"><path d="M12 2l10 10-10 10L2 12z" fill="#fff"/></svg>','<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#fff"/></svg>','<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" fill="#fff"/></svg>'];
+const VIEWS=[['cards','การ์ด'],['quiz','Quiz'],['sort','ลากวาง'],['order','เรียงลำดับ'],['fill','เติมคำ'],['case','เคสจริง'],['done','สรุป']];
+const CARDS=[
+['Function calling คืออะไร','<p>โมเดลแตะระบบของเราเองไม่ได้ มันทำได้แค่ <b>"เขียนใบสั่งงาน"</b> ว่าอยากเรียก tool ไหน ด้วยค่าอะไร</p><div class="diag"><div class="row"><span class="pill">Model</span> → tool call (JSON) → <span class="pill o">โค้ดของเรา</span> รันจริง → ผลลัพธ์กลับไปให้ model</div></div><p>เหมือนผู้จัดการเขียนใบขอซื้อ แต่ฝ่ายจัดซื้อเป็นคนตรวจและกดสั่งในระบบ</p><p>OpenAI เรียก function calling, Anthropic เรียก tool use แต่เป็นเรื่องเดียวกัน</p>'],
+['กายวิภาคของ tool หนึ่งตัว','<div class="diag"><div class="row"><span class="pill">name</span> ชื่อที่ไม่กำกวม</div><div class="row" style="margin-top:6px"><span class="pill o">description</span> ทำอะไร ใช้เมื่อไร</div><div class="row" style="margin-top:6px"><span class="pill y">input schema</span> JSON Schema ของพารามิเตอร์</div><div class="row" style="margin-top:6px"><span class="pill r">examples</span> ตัวอย่าง input (ไม่บังคับ)</div></div><p>โมเดลเห็นแค่ 3–4 อย่างนี้ ไม่เห็นโค้ดข้างใน ทุกคำในนี้จึงเป็น "prompt" ที่สั่งพฤติกรรมของ agent</p><p>Claude มีช่อง <b>input_examples</b> ให้ใส่ตัวอย่างที่ตรง schema ได้ เหมาะกับ input ซับซ้อน</p>'],
+['หลัก 1: tool ระดับงาน ไม่ใช่ห่อทุก API','<p>API ออกแบบมาให้โปรแกรมเมอร์ แต่ tool ออกแบบมาให้ agent ที่มีบริบทจำกัดและเดาบ้าง</p><div class="diag">❌ list_vendors + get_vendor + get_price + create_po (4 ครั้ง)<br>✅ <b>create_po_draft</b>(vendor_name, items) ทำครบในครั้งเดียว</div><p>Anthropic ยกตัวอย่าง schedule_event ที่หาเวลาว่างและจองให้ในทีเดียว แทนการแยก list กับ create</p><p>tool น้อยแต่ตรงงาน = agent เลือกถูกง่ายขึ้นและใช้ token น้อยลง</p>'],
+['หลัก 2: ชื่อและคำอธิบาย = บรีฟพนักงานใหม่','<p>เขียนคำอธิบายเหมือนสอนน้องที่เพิ่งเข้างานวันแรก: ทำอะไร ใช้ตอนไหน ไม่ควรใช้ตอนไหน ศัพท์องค์กรแปลว่าอะไร</p><div class="diag"><span class="pill o">Namespace</span> erp_search_vendors · contracts_search<br><span class="pill">ชื่อพารามิเตอร์</span> vendor_id ไม่ใช่ vendor</div><p>เมื่อมี tool หลายสิบตัวจากหลายระบบ การใส่ prefix ตามระบบช่วยให้ agent ไม่สับสนว่า "search" ตัวไหนค้นอะไร</p>'],
+['หลัก 3: Schema ที่ทำให้ส่งค่าผิดได้ยาก','<div class="diag"><span class="pill y">enum</span> สถานะ PO: draft / approved / closed<br><span class="pill y">required</span> ระบุช่องที่ขาดไม่ได้<br><span class="pill y">format</span> วันที่แบบ YYYY-MM-DD</div><p><b>Strict mode</b> บังคับให้ argument ตรง schema: OpenAI ใช้ strict: true (ทุกช่องต้องอยู่ใน required และ additionalProperties: false ช่องที่ไม่บังคับให้ใส่ null ได้) ฝั่ง Claude ก็มี strict tool use</p><p>แต่ฝั่งโค้ดเรายังต้อง validate อีกชั้นเสมอ</p>'],
+['หลัก 4: Output ที่ agent อ่านแล้วใช้ต่อได้','<p>ทุกตัวอักษรที่ tool ส่งกลับ กินพื้นที่ context ของ agent</p><div class="diag">✅ ชื่อผู้ขายอ่านได้ แทน UUID ล้วน<br>✅ แบ่งหน้า / กรอง / ตัดทอน พร้อมบอกว่าค้นให้แคบลงอย่างไร<br>✅ response_format: concise หรือ detailed</div><p>Anthropic พบว่าแบบ concise ใช้ token ราว 1 ใน 3 ของแบบ detailed และ Claude Code ตั้งเพดานผลลัพธ์ tool ไว้ 25,000 token โดยค่าเริ่มต้น</p>'],
+['หลัก 5: Error ที่บอกทางแก้','<p>Agent แก้ตัวเองได้ ถ้า error บอกว่าผิดตรงไหนและควรทำอะไรต่อ</p><div class="diag">❌ <span class="pill r">Error 422</span><br>✅ "ยอด 1,200,000 เกินงบ cost center CC-104 ที่เหลือ 800,000 บาท ให้แยก PO หรือเรียก request_budget_approval"</div><p>อย่าส่ง stack trace ยาวๆ กลับไป เพราะเปลือง context และไม่ช่วยให้ agent ตัดสินใจ</p>'],
+['ควบคุมการเรียก tool','<div class="diag"><span class="pill">tool_choice</span> auto = ให้โมเดลเลือก · any = ต้องเรียกสัก tool · tool = บังคับตัวที่ระบุ · none = ห้ามเรียก<br><span class="pill o">parallel</span> เรียกหลาย tool พร้อมกันได้ ปิดได้ถ้าต้องทำทีละขั้น</div><p><span class="pill r">ความปลอดภัย</span> แยก tool อ่าน กับ tool เขียน ให้สิทธิ์เท่าที่จำเป็น และ tool ที่จ่ายเงินหรือแก้ข้อมูลต้องรอคนอนุมัติ</p><p>สุดท้าย วัดผล tool ด้วยงานจริงหลายขั้น แล้วปรับคำอธิบายตามสิ่งที่ agent ทำพลาด</p>']
+];
+const QUIZ=[
+{c:'ทีม Data ทำ agent text-to-SQL มี tool ชื่อ run_sql คำอธิบายเขียนแค่ว่า "Runs SQL" agent มักไปค้นผิดตาราง และใช้ syntax ผิด dialect',q:'ควรแก้ที่จุดไหนก่อน?',o:['เปลี่ยนไปใช้โมเดลที่ใหญ่ขึ้น','เขียนคำอธิบายให้ครบ: ฐานข้อมูลอะไร dialect ไหน ตารางหลักคืออะไร อ่านอย่างเดียว จำกัดกี่แถว','เพิ่ม tool run_sql อีก 5 ตัว','ปรับ temperature ให้สูงขึ้น'],a:1,e:'คำอธิบาย tool คือ prompt ที่ agent อ่านทุกครั้ง การเขียนให้ชัดแบบบรีฟพนักงานใหม่มักได้ผลเร็วและถูกกว่าการเปลี่ยนโมเดล'},
+{c:'ระบบ AP ประกาศ tool ชื่อ get_invoice ที่ทีมเขียนเอง (custom tool) ให้กับโมเดล',q:'เมื่อโมเดลตัดสินใจเรียก get_invoice ใครเป็นคนรันฟังก์ชันจริง?',o:['โมเดลรันเองในตัว','โค้ดแอปของเรา (harness) โดยรับ arguments ที่โมเดลส่งมา','ผู้ใช้ต้องกดรันเองทุกครั้ง','ระบบ ERP รันเองอัตโนมัติ'],a:1,e:'โมเดลแค่ส่ง tool call (ชื่อ + arguments) กลับมา แอปของเราเป็นคนตรวจ รัน และส่งผลกลับ จึงเป็นจุดที่ใส่ validation และสิทธิ์ได้'},
+{c:'Agent HR มี tool list_employees ที่คืนพนักงานทั้งหมด 3,000 คน เพื่อหาคนชื่อ "สมหญิง" แค่คนเดียว ทำให้ context เต็มและตอบช้า',q:'วิธีออกแบบที่ดีกว่าคือ?',o:['เพิ่ม context window ให้ใหญ่ขึ้น','สอนให้ agent อ่านเร็วขึ้น','ทำ tool search_employees ที่รับชื่อหรือแผนก คืนผลแบบแบ่งหน้า','ลบ tool ทิ้งแล้วให้เดาเอา'],a:2,e:'tool ที่ดีให้ agent ค้นแบบเจาะจงได้ และคืนเฉพาะที่ต้องใช้ ส่งข้อมูลทั้งหมดมาให้กรองเองจะเปลือง token และทำให้พลาดง่าย'},
+{c:'tool ตั้งหนี้มีพารามิเตอร์ชื่อ date ผลคือ agent ส่งมาหลายแบบ เช่น "ศุกร์หน้า" "5/12" "2026-12-05"',q:'แก้อย่างไรดีที่สุด?',o:['ตั้งชื่อเป็น due_date ระบุ format YYYY-MM-DD ใน schema และคืน error ที่บอกรูปแบบที่ถูก','ปล่อยไว้ ให้พนักงานแก้ทีหลัง','เปลี่ยนชื่อเป็น d ให้สั้นลง','ลบพารามิเตอร์นี้ทิ้ง'],a:0,e:'ชื่อที่ไม่กำกวม format ที่ชัด และ error ที่สอนทางแก้ ทำให้ agent ส่งค่าถูกตั้งแต่ครั้งแรก หรือแก้เองได้ในรอบถัดไป'},
+{c:'Agent จัดซื้อต่อกับ 2 ระบบ ทั้ง ERP และระบบสัญญา และทั้งสองระบบมี tool ชื่อ search เหมือนกัน agent จึงชอบค้นผิดระบบ',q:'หลักออกแบบข้อไหนช่วยได้ตรงที่สุด?',o:['ใช้ parallel tool calls','Namespacing เช่น erp_search_vendors กับ contracts_search','เพิ่ม temperature','ใส่ tool_choice เป็น none'],a:1,e:'การใส่ prefix ตามระบบและทรัพยากรช่วยกำหนดขอบเขตให้ชัด agent จึงรู้ว่าแต่ละ tool ค้นข้อมูลอะไร'},
+{c:'ขั้นแรกของ pipeline ต้องดึงข้อมูลใบแจ้งหนี้ออกมาเป็น JSON ทุกครั้ง ผ่าน tool extract_invoice_fields และห้ามตอบเป็นข้อความเฉยๆ',q:'ควรตั้งค่าแบบไหน?',o:['tool_choice: none','tool_choice: auto แล้วหวังว่าจะเรียก','บังคับ tool_choice ให้เป็น extract_invoice_fields พร้อมเปิด strict','ไม่ต้องใช้ tool ให้ตอบเป็นข้อความแล้ว parse เอง'],a:2,e:'การบังคับ tool ที่ระบุ ทำให้โมเดลต้องเรียกตัวนั้นแน่นอน และ strict ทำให้ arguments ตรง schema จึงได้ JSON ที่ใช้ต่อได้ทุกครั้ง'}
+];
+const SORT={b:[['desc','คำอธิบาย','ชื่อ+ใช้เมื่อไร'],['inp','Input','schema'],['out','Output','ผลลัพธ์+error']],c:[
+['เขียนว่าควรใช้ tool นี้เมื่อไร และไม่ควรใช้เมื่อไร','desc'],['ตั้งชื่อมี prefix ตามระบบ เช่น erp_search_vendors','desc'],['อธิบายศัพท์องค์กร เช่น cost center หมายถึงอะไร','desc'],
+['ใช้ enum กับสถานะ PO แทนข้อความอิสระ','inp'],['ระบุ required และ format วันที่ YYYY-MM-DD','inp'],['เปิด strict mode ให้ arguments ตรง schema','inp'],
+['คืนชื่อผู้ขายที่อ่านได้ แทน UUID ล้วนๆ','out'],['แบ่งหน้าผลลัพธ์ ค่าเริ่มต้น 20 แถว','out'],['ข้อความ error ที่บอกว่าต้องแก้อะไร','out']]};
+const ORDER=['แอปส่งคำถามพร้อมรายการ tool (name, description, schema)','โมเดลเลือก tool แล้วส่ง tool call พร้อม arguments (JSON)','โค้ดของเราตรวจ arguments และสิทธิ์ แล้วรันฟังก์ชันจริง','ส่งผลลัพธ์ (tool result) กลับให้โมเดล','โมเดลตอบผู้ใช้ หรือเรียก tool ถัดไป'];
+const FILL={s:['โมเดลไม่ได้รันฟังก์ชันเอง มันแค่ส่ง {0} กลับมาให้โค้ดของเรารัน','คำอธิบาย tool ควรเขียนเหมือนบรีฟ {1}','ใช้ {2} ใน schema เพื่อจำกัดค่าที่เป็นไปได้ เช่น สถานะ PO','ถ้าต้องการให้ arguments ตรง schema แน่นอน ให้เปิด {3}','ผลลัพธ์ยาวเป็นพันแถว ควรใช้ {4} แทนการส่งทั้งหมด'],a:['tool call','พนักงานใหม่','enum','strict mode','pagination'],x:['UUID','temperature','stack trace']};
+const CASE={ctx:'บริษัทจะทำ agent จัดซื้อที่ต่อกับ ERP ซึ่งมี API 40 endpoint คุณได้รับมอบหมายให้ออกแบบชุด tool ที่ agent จะใช้',s:[
+{q:'จะเปิด ERP ให้ agent ใช้แบบไหน?',o:[['ห่อทั้ง 40 endpoint เป็น 40 tool ตามชื่อ API เดิม',0,'agent ต้องเลือกจาก tool จำนวนมากที่ชื่อคล้ายกัน และต้องเรียกหลายครั้งต่อหนึ่งงาน ทั้งพลาดง่ายและเปลือง token'],['ออกแบบ tool ระดับงานราว 5–8 ตัว เช่น erp_search_vendors, erp_create_po_draft แยกตัวอ่านกับตัวเขียน',300,'ถูกต้อง tool ตรงกับงานจริงของฝ่ายจัดซื้อ เลือกง่าย และแยกสิทธิ์อ่าน/เขียนได้ชัด'],['ทำ tool เดียว call_erp(endpoint, payload) ให้ยิงอะไรก็ได้',100,'ยืดหยุ่นมาก แต่ agent ต้องรู้ API เองทั้งหมด และคุมสิทธิ์ไม่ได้ว่าเรียกอะไรบ้าง เป็นความเสี่ยงด้านความปลอดภัย']]},
+{q:'erp_search_vendors เจอผู้ขาย 5,000 ราย แต่ละแถวเป็น UUID กับรหัสต่างๆ จะคืนผลอย่างไร?',o:[['คืนทั้ง 5,000 แถวตามที่ API ให้มา',0,'context ของ agent เต็มทันที และ UUID ไม่ช่วยให้มันเข้าใจว่าผู้ขายรายไหนเหมาะ'],['ตัดเหลือ 20 แถวแรกเงียบๆ',100,'ประหยัด token แต่ agent ไม่รู้ว่ายังมีอีก และไม่รู้ว่าต้องค้นให้แคบลงอย่างไร'],['ให้กรองด้วยหมวดสินค้า แบ่งหน้า 20 แถว คืนชื่อที่อ่านได้ บอกว่ามีทั้งหมดกี่ราย และมี response_format concise/detailed',300,'ถูกต้อง agent ได้ข้อมูลพอตัดสินใจ รู้ว่ามีอีกเท่าไร และขอรายละเอียด (รวม ID) เฉพาะตอนที่ต้องใช้ต่อ']]},
+{q:'erp_create_po_draft ล้มเหลวเพราะยอดเกินงบ จะให้ tool ตอบกลับอย่างไร?',o:[['"Error 422"',0,'agent ไม่รู้ว่าผิดเพราะอะไร จึงมักลองซ้ำแบบเดิม หรือเดาไปเอง'],['"Budget exceeded"',100,'ดีขึ้น แต่ยังไม่บอกว่าเกินเท่าไรและควรทำอะไรต่อ'],['"ยอด 1.2 ล้าน เกินงบ CC-104 ที่เหลือ 800,000 บาท ให้แยก PO หรือเรียก request_budget_approval"',300,'ถูกต้อง error ที่บอกสาเหตุและทางเลือก ทำให้ agent แก้ต่อได้เอง และส่งเรื่องให้คนอนุมัติได้ถูกช่องทาง']]}]};
+
+const K='agentic-l4-v1';
+let S={v:0,card:0,quiz:{},sort:null,order:null,fill:null,cas:{},wrong:[]};
+try{const t=JSON.parse(localStorage.getItem(K));if(t)S=Object.assign(S,t)}catch(e){}
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
+const $=id=>document.getElementById(id);
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const qPts=()=>Object.values(S.quiz).reduce((s,x)=>s+x.p,0);
+const casPts=()=>Object.values(S.cas).reduce((s,x)=>s+x,0);
+const total=()=>qPts()+(S.sort||0)+(S.order||0)+(S.fill||0)+casPts();
+const addWrong=t=>{if(!S.wrong.includes(t))S.wrong.push(t)};
+
+const route=$('route');
+route.insertAdjacentHTML('beforeend',VIEWS.map((v,i)=>`<button class="st" data-i="${i}" aria-label="${v[1]}"></button>`).join(''));
+route.addEventListener('click',e=>{const b=e.target.closest('.st');if(b)go(+b.dataset.i)});
+function go(i){clearInterval(tmr);S.v=i;save();VIEWS.forEach((v,j)=>$('v-'+v[0]).classList.toggle('show',j===i));
+  route.querySelectorAll('.st').forEach((b,j)=>{b.classList.toggle('on',j<=i);b.classList.toggle('cur',j===i)});
+  $('fill').style.width=`calc(${i/(VIEWS.length-1)*100}% - ${i/(VIEWS.length-1)*20}px)`;
+  $('stLabel').textContent=`สถานี ${i+1}/${VIEWS.length} · ${VIEWS[i][1]}`;
+  ({quiz:startQuiz,sort:renderSort,order:renderOrder,fill:renderFill,case:renderCase,done:renderDone})[VIEWS[i][0]]?.();
+  window.scrollTo({top:0,behavior:'smooth'})}
+const upd=()=>{$('scoreTop').textContent=total().toLocaleString()+' คะแนน';save()};
+const nextBtn=(lab,fn)=>{const b=document.createElement('button');b.className='btn';b.textContent=lab;b.style.width='100%';b.style.marginTop='12px';b.onclick=fn;return b};
+
+/* cards */
+const deck=$('deck');
+deck.innerHTML=CARDS.map((c,i)=>`<article class="cardx"><div class="n">การ์ด ${i+1}/${CARDS.length}</div><h3>${c[0]}</h3>${c[1]}</article>`).join('');
+$('dots').innerHTML=CARDS.map(()=>'<i></i>').join('');
+const curCard=()=>Math.round(deck.scrollLeft/deck.clientWidth);
+const paintDots=()=>{const c=curCard();$('dots').querySelectorAll('i').forEach((d,i)=>d.classList.toggle('on',i===c));$('cNext').textContent=c===CARDS.length-1?'ไปทำ Quiz':'ถัดไป';S.card=c;save()};
+deck.addEventListener('scroll',()=>requestAnimationFrame(paintDots));
+const toCard=i=>deck.children[i]?.scrollIntoView({behavior:'smooth',block:'nearest',inline:'center'});
+$('cPrev').onclick=()=>toCard(Math.max(0,curCard()-1));
+$('cNext').onclick=()=>{const c=curCard();c>=CARDS.length-1?go(1):toCard(c+1)};
+document.addEventListener('keydown',e=>{if(S.v!==0)return;if(e.key==='ArrowRight')$('cNext').click();if(e.key==='ArrowLeft')$('cPrev').click()});
+
+/* quiz */
+let qi=0,tmr=null,left=20;
+function startQuiz(){qi=0;while(S.quiz[qi]&&qi<QUIZ.length)qi++;qi<QUIZ.length?showQ():quizEnd()}
+function showQ(){const q=QUIZ[qi];clearInterval(tmr);left=20;
+  $('qCtx').textContent=q.c;$('qText').textContent=q.q;$('qNum').textContent=`ข้อ ${qi+1}/${QUIZ.length}`;$('qFb').innerHTML='';
+  $('qAns').innerHTML=q.o.map((o,i)=>`<button class="a a${i}" data-i="${i}">${SH[i]}<span>${o}</span></button>`).join('');
+  const bar=$('qBar');bar.style.transition='none';bar.style.width='100%';
+  requestAnimationFrame(()=>{bar.style.transition='width 20s linear';bar.style.width='0%'});
+  $('qLeft').textContent='20 วิ';
+  tmr=setInterval(()=>{left--;$('qLeft').textContent=Math.max(0,left)+' วิ';if(left<=0)answer(-1)},1000)}
+$('qAns').addEventListener('click',e=>{const b=e.target.closest('.a');if(b&&!b.disabled)answer(+b.dataset.i)});
+function answer(i){clearInterval(tmr);const q=QUIZ[qi],ok=i===q.a;
+  const bar=$('qBar');bar.style.transition='none';bar.style.width=bar.getBoundingClientRect().width/bar.parentNode.clientWidth*100+'%';
+  const p=ok?Math.round(500+500*Math.max(0,left)/20):0;S.quiz[qi]={p,ok};if(!ok)addWrong('Quiz: '+q.q+' → '+q.o[q.a]);upd();
+  $('qAns').querySelectorAll('.a').forEach((b,j)=>{b.disabled=true;if(j===q.a)b.classList.add('right');else b.classList.add('dim')});
+  const f=$('qFb');f.innerHTML=`<div class="fb ${ok?'ok':'no'}"><b>${ok?'ถูกต้อง!':i<0?'หมดเวลา':'ยังไม่ใช่'}</b><span class="pts">${ok?'+'+p+' คะแนน':'คำตอบ: '+q.o[q.a]}</span><p style="margin:6px 0 0">${q.e}</p></div>`;
+  f.appendChild(nextBtn(qi<QUIZ.length-1?'ข้อถัดไป':'ไปสถานีถัดไป',()=>{qi++;qi<QUIZ.length?showQ():go(2)}));
+  f.scrollIntoView({behavior:'smooth',block:'nearest'})}
+function quizEnd(){$('qCtx').textContent='ทำครบแล้ว';$('qText').textContent=`ได้ ${qPts().toLocaleString()} คะแนน`;$('qAns').innerHTML='';$('qFb').innerHTML='';
+  const f=$('qFb');f.appendChild(nextBtn('ทำ Quiz ใหม่',()=>{S.quiz={};upd();startQuiz()}));f.appendChild(nextBtn('ไปสถานีถัดไป',()=>go(2)))}
+
+/* sort: drag or tap */
+let sel=null;
+function renderSort(){const bank=$('sBank');$('sFb').innerHTML='';sel=null;
+  bank.innerHTML=shuffle(SORT.c.map((c,i)=>i)).map(i=>`<button class="chip" data-i="${i}">${SORT.c[i][0]}</button>`).join('');
+  $('sBuckets').innerHTML=SORT.b.map(b=>`<button class="bk" data-k="${b[0]}"><h4>${b[1]}</h4><small>${b[2]}</small><span class="cnt">0 ใบ</span></button>`).join('')}
+const place=(chip,bk)=>{chip.dataset.k=bk.dataset.k;chip.dataset.lab=SORT.b.find(b=>b[0]===bk.dataset.k)[1];chip.classList.remove('sel','good','badc');sel=null;
+  document.querySelectorAll('.bk').forEach(b=>b.querySelector('.cnt').textContent=document.querySelectorAll('#sBank .chip[data-k="'+b.dataset.k+'"]').length+' ใบ')};
+let drag=null;
+document.addEventListener('pointerdown',e=>{const c=e.target.closest('#v-sort .chip');if(!c)return;drag={c,x:e.clientX,y:e.clientY,g:null}});
+document.addEventListener('pointermove',e=>{if(!drag)return;
+  if(!drag.g&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>8){drag.g=drag.c.cloneNode(true);drag.g.classList.add('ghostchip');document.body.appendChild(drag.g);drag.c.style.opacity=.3}
+  if(drag.g){e.preventDefault();drag.g.style.left=e.clientX+'px';drag.g.style.top=e.clientY+'px';
+    const bk=document.elementFromPoint(e.clientX,e.clientY)?.closest('.bk');document.querySelectorAll('.bk').forEach(b=>b.classList.toggle('hot',b===bk))}},{passive:false});
+document.addEventListener('pointerup',e=>{if(!drag)return;const d=drag;drag=null;
+  if(d.g){d.g.remove();d.c.style.opacity='';const bk=document.elementFromPoint(e.clientX,e.clientY)?.closest('.bk');document.querySelectorAll('.bk').forEach(b=>b.classList.remove('hot'));if(bk)place(d.c,bk);d.c.dataset.skip='1';setTimeout(()=>delete d.c.dataset.skip,60)}});
+$('v-sort').addEventListener('click',e=>{const c=e.target.closest('.chip');
+  if(c){if(c.dataset.skip){delete c.dataset.skip;return}if(sel===c){sel.classList.remove('sel');sel=null;return}sel?.classList.remove('sel');sel=c;c.classList.add('sel');return}
+  const bk=e.target.closest('.bk');if(bk&&sel)place(sel,bk)});
+$('sReset').onclick=renderSort;
+$('sCheck').onclick=()=>{if($('sBank').querySelector('.chip:not([data-k])')){$('sFb').innerHTML='<div class="fb no"><b>ยังเหลือการ์ด</b>วางให้ครบทุกใบก่อนนะครับ</div>';return}
+  let n=0;[1].forEach(()=>$('sBank').querySelectorAll('.chip').forEach(c=>{const ok=SORT.c[c.dataset.i][1]===c.dataset.k;c.classList.add(ok?'good':'badc');if(ok)n++;else addWrong('ลากวาง: "'+SORT.c[c.dataset.i][0]+'" → '+SORT.b.find(b=>b[0]===SORT.c[c.dataset.i][1])[1])}));
+  S.sort=n*100;upd();const f=$('sFb');f.innerHTML=`<div class="fb ${n===9?'ok':'no'}"><b>ถูก ${n}/9</b><span class="pts">+${n*100} คะแนน</span><p style="margin:6px 0 0">หลักจำง่ายๆ: คำอธิบาย = บอกว่า tool ทำอะไรและใช้เมื่อไร · Input = ทำให้ส่งค่าผิดได้ยาก · Output = ส่งกลับเฉพาะที่ agent ต้องใช้ต่อ และบอกทางแก้เมื่อพลาด ใบที่ขอบแดงคือใบที่วางผิด</p></div>`;f.appendChild(nextBtn('ไปสถานีถัดไป',()=>go(3)))};
+
+/* order */
+let picked=[];
+function renderOrder(){picked=[];$('oFb').innerHTML='';drawOrder()}
+function drawOrder(){$('oSeq').innerHTML=picked.map(i=>`<div class="chip">${ORDER[i]}</div>`).join('')||'<p class="note">ยังไม่ได้เลือก แตะขั้นตอนแรกด้านล่าง</p>';
+  const rest=ORDER.map((_,i)=>i).filter(i=>!picked.includes(i));
+  $('oBank').innerHTML=(drawOrder.mix=drawOrder.mix&&drawOrder.mix.length===ORDER.length?drawOrder.mix:shuffle(ORDER.map((_,i)=>i))).filter(i=>rest.includes(i)).map(i=>`<button class="chip" data-i="${i}">${ORDER[i]}</button>`).join('')}
+$('oBank').addEventListener('click',e=>{const c=e.target.closest('.chip');if(c){picked.push(+c.dataset.i);drawOrder()}});
+$('oUndo').onclick=()=>{picked.pop();drawOrder()};
+$('oCheck').onclick=()=>{if(picked.length<ORDER.length){$('oFb').innerHTML='<div class="fb no"><b>ยังไม่ครบ</b>เลือกให้ครบ 5 ขั้นก่อนครับ</div>';return}
+  let n=picked.filter((v,i)=>v===i).length;const ok=n===ORDER.length;S.order=ok?500:n*60;if(!ok)addWrong('ลำดับ Function calling: '+ORDER.join(' → '));upd();
+  const f=$('oFb');f.innerHTML=`<div class="fb ${ok?'ok':'no'}"><b>${ok?'เรียงถูกทั้งหมด!':'ถูกตำแหน่ง '+n+'/5'}</b><span class="pts">+${S.order} คะแนน</span><p style="margin:6px 0 0">ลำดับที่ถูกต้องคือ ${ORDER.join(' → ')} จุดสำคัญคือขั้นที่ 3: โมเดลไม่ได้รันอะไรเอง โค้ดของเรา (harness) เป็นคนตรวจ arguments ตรวจสิทธิ์ และรันจริง จึงเป็นจุดที่เราใส่ validation และการขออนุมัติได้ บทพรุ่งนี้จะดูว่า MCP ทำให้ tool ชุดเดียวใช้ได้กับหลาย agent อย่างไร</p></div>`;f.appendChild(nextBtn('ไปสถานีถัดไป',()=>go(4)))};
+
+/* fill */
+let fv=[],ff=0;
+function renderFill(){fv=FILL.a.map(()=>null);ff=0;$('fFb').innerHTML='';drawFill()}
+function drawFill(){$('fSents').innerHTML=FILL.s.map(s=>`<div class="sent">${s.replace(/\{(\d)\}/,(m,d)=>`<button class="blank${+d===ff?' focus':''}" data-b="${d}">${fv[d]??'______'}</button>`)}</div>`).join('');
+  $('fBank').innerHTML=FILL.mix.filter(w=>!fv.includes(w)).map(w=>`<button class="chip">${w}</button>`).join('')}
+FILL.mix=shuffle(FILL.a.concat(FILL.x));
+$('fSents').addEventListener('click',e=>{const b=e.target.closest('.blank');if(!b)return;const d=+b.dataset.b;if(fv[d]&&ff===d)fv[d]=null;ff=d;drawFill()});
+$('fBank').addEventListener('click',e=>{const c=e.target.closest('.chip');if(!c)return;fv[ff]=c.textContent;const nx=fv.findIndex(v=>v===null);ff=nx<0?ff:nx;drawFill()});
+$('fReset').onclick=renderFill;
+$('fCheck').onclick=()=>{if(fv.includes(null)){$('fFb').innerHTML='<div class="fb no"><b>ยังมีช่องว่าง</b>เติมให้ครบ 5 ช่องก่อนครับ</div>';return}
+  let n=0;document.querySelectorAll('.blank').forEach(b=>{const d=+b.dataset.b,ok=fv[d]===FILL.a[d];b.classList.remove('focus');b.classList.add(ok?'good':'badc');if(ok)n++;else addWrong('เติมคำ: '+FILL.s[d].replace(/\{\d\}/,FILL.a[d]))});
+  S.fill=n*100;upd();const f=$('fFb');f.innerHTML=`<div class="fb ${n===5?'ok':'no'}"><b>ถูก ${n}/5</b><span class="pts">+${n*100} คะแนน</span><p style="margin:6px 0 0">เฉลย: ${FILL.a.join(' · ')}</p></div>`;f.appendChild(nextBtn('ไปเคสจริง',()=>go(5)))};
+
+/* case */
+let ki=0;
+function renderCase(){$('kCtx').textContent=CASE.ctx;ki=0;while(S.cas[ki]!==undefined&&ki<CASE.s.length)ki++;ki<CASE.s.length?showK():go(6)}
+function showK(){const s=CASE.s[ki];$('kStep').textContent=`การตัดสินใจ ${ki+1}/${CASE.s.length}`;$('kQ').textContent=s.q;$('kFb').innerHTML='';
+  $('kOpts').innerHTML=s.o.map((o,i)=>`<button class="opt" data-i="${i}">${o[0]}</button>`).join('')}
+$('kOpts').addEventListener('click',e=>{const b=e.target.closest('.opt');if(!b||b.disabled)return;const s=CASE.s[ki],o=s.o[+b.dataset.i],best=Math.max(...s.o.map(x=>x[1]));
+  S.cas[ki]=o[1];if(o[1]<best)addWrong('เคส: '+s.q+' → '+s.o.find(x=>x[1]===best)[0]);upd();
+  $('kOpts').querySelectorAll('.opt').forEach(x=>{x.disabled=true;if(x!==b)x.style.opacity=.45});b.classList.add('pick');
+  const f=$('kFb');f.innerHTML=`<div class="fb ${o[1]===best?'ok':'no'}"><b>${o[1]===best?'ตัดสินใจได้ดีมาก':'ยังไม่ใช่ทางที่ดีที่สุด'}</b><span class="pts">+${o[1]} คะแนน</span><p style="margin:6px 0 0">${o[2]}</p></div>`;
+  f.appendChild(nextBtn(ki<CASE.s.length-1?'สถานการณ์ถัดไป':'ดูสรุป',()=>{ki++;ki<CASE.s.length?showK():go(6)}))});
+
+/* done */
+function renderDone(){$('dTotal').textContent=total().toLocaleString();
+  const rows=[['Quiz',qPts(),6000],['ลากวาง',S.sort||0,900],['เรียงลำดับ',S.order||0,500],['เติมคำ',S.fill||0,500],['เคสจริง',casPts(),900]];
+  $('dRows').innerHTML=rows.map(r=>`<div class="r"><span>${r[0]}</span><span>${r[1].toLocaleString()} / ${r[2].toLocaleString()}</span></div>`).join('');
+  const w=$('dWrong');w.innerHTML='';if(S.wrong.length){w.innerHTML='<h3>ข้อที่ควรกลับมาทบทวน</h3><ul class="wrong"></ul><p class="note">ข้อเหล่านี้จะวนกลับมาในบทถัดๆ ไป</p>';const ul=w.querySelector('ul');S.wrong.forEach(t=>{const li=document.createElement('li');li.textContent=t;ul.appendChild(li)})}}
+$('dReset').onclick=()=>{S={v:0,card:0,quiz:{},sort:null,order:null,fill:null,cas:{},wrong:[]};save();upd();renderSort();renderOrder();renderFill();toCard(0);go(0)};
+
+renderSort();renderOrder();renderFill();upd();go(Math.min(S.v||0,VIEWS.length-1));
+}
+</script>
+</body>
+</html>
